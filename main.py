@@ -32,6 +32,8 @@ CONFIG = {
 RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
 RESEND_TO_EMAIL = os.getenv("RESEND_TO_EMAIL", "")
 RESEND_FROM_EMAIL = os.getenv("RESEND_FROM_EMAIL", "aviiciii@resend.dev")
+TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "")
+TELEGRAM_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "")
 
 STATE_FILE = "bms_state.json"
 
@@ -524,6 +526,80 @@ def send_email(subject, changes, shows, movie_info):
 
 
 # ──────────────────────────────────────────────────────────────────────
+# TELEGRAM NOTIFICATION
+# ──────────────────────────────────────────────────────────────────────
+def send_telegram(subject, changes, shows, movie_info):
+    bot_token = TELEGRAM_BOT_TOKEN.strip()
+    chat_id = TELEGRAM_CHAT_ID.strip()
+
+    if not bot_token or not chat_id:
+        print(
+            "  ⚠️  Skipping Telegram — "
+            "TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID not set."
+        )
+        return
+
+    movie_name = movie_info.get("name", "Movie")
+    now_str = datetime.now().strftime("%d %b %Y, %I:%M %p")
+
+    lines = [
+        "🎟️ BMS TICKET ALERT",
+        "",
+        f"🎬 {movie_name}",
+        f"🕒 Checked: {now_str}",
+        "",
+        "Changes detected:",
+    ]
+
+    lines.extend(f"• {change}" for change in changes)
+
+    if shows:
+        lines.extend(["", "Matching showtimes:"])
+
+        for show in shows:
+            categories = " | ".join(
+                f"{category.name} ₹{category.price} "
+                f"({_cat_status_label(category.status)})"
+                for category in show.categories
+            )
+
+            screen = f" [{show.screen_attr}]" if show.screen_attr else ""
+
+            lines.append(
+                f"📍 {show.venue_name}\n"
+                f"⏰ {show.time}{screen}\n"
+                f"📅 {show.date_code}\n"
+                f"🎫 {categories}"
+            )
+
+    lines.extend(["", f"🔗 Book now: {CONFIG['url']}"])
+
+    message = "\n".join(lines)
+
+    try:
+        response = requests.post(
+            f"https://api.telegram.org/bot{bot_token}/sendMessage",
+            json={
+                "chat_id": chat_id,
+                "text": message,
+                "disable_web_page_preview": True,
+            },
+            timeout=15,
+        )
+
+        if response.status_code == 200:
+            print(f"  ✅ Telegram notification sent to chat {chat_id}")
+        else:
+            print(
+                f"  ❌ Telegram {response.status_code}: "
+                f"{response.text}"
+            )
+
+    except requests.RequestException as error:
+        print(f"  ❌ Telegram notification failed: {error}")
+
+
+# ──────────────────────────────────────────────────────────────────────
 # MAIN
 # ──────────────────────────────────────────────────────────────────────
 def main():
@@ -607,15 +683,30 @@ def main():
     save_state(new_state)
 
     if changes:
-        print(f"\n  ⚡ {len(changes)} change(s) detected:")
-        for c in changes:
-            print(f"     {c}")
-        send_email(
-            f"BMS Alert: {movie_info['name']} - {len(changes)} change(s)",
-            changes, filtered, movie_info,
-        )
-    else:
-        print("  ✅ No changes since last check.")
+    print(f"\n  ⚡ {len(changes)} change(s) detected:")
+    for c in changes:
+        print(f"     {c}")
+
+    subject = (
+        f"BMS Alert: {movie_info['name']} - "
+        f"{len(changes)} change(s)"
+    )
+
+    send_email(
+        subject,
+        changes,
+        filtered,
+        movie_info,
+    )
+
+    send_telegram(
+        subject,
+        changes,
+        filtered,
+        movie_info,
+    )
+else:
+    print("  ✅ No changes since last check.")
 
     # Print current status
     print(f"\n  Current status ({len(filtered)} shows):")
