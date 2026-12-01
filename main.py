@@ -683,30 +683,30 @@ def main():
     save_state(new_state)
 
     if changes:
-    print(f"\n  ⚡ {len(changes)} change(s) detected:")
-    for c in changes:
-        print(f"     {c}")
-
-    subject = (
-        f"BMS Alert: {movie_info['name']} - "
-        f"{len(changes)} change(s)"
-    )
-
-    send_email(
-        subject,
-        changes,
-        filtered,
-        movie_info,
-    )
-
-    send_telegram(
-        subject,
-        changes,
-        filtered,
-        movie_info,
-    )
-else:
-    print("  ✅ No changes since last check.")
+        print(f"\n  ⚡ {len(changes)} change(s) detected:")
+        for c in changes:
+            print(f"     {c}")
+            
+        subject = (
+            f"BMS Alert: {movie_info['name']} - "
+            f"{len(changes)} change(s)"
+        )
+        
+        send_email(
+            subject,
+            changes,
+            filtered,
+            movie_info,
+        )
+        
+        send_telegram(
+            subject,
+            changes,
+            filtered,
+            movie_info,
+        )
+    else:
+        print("   ✔ No changes since last check.")
 
     # Print current status
     print(f"\n  Current status ({len(filtered)} shows):")
